@@ -3,6 +3,7 @@ import os
 import argparse
 # Import the function that creates the flow
 from flow import create_tutorial_flow
+from utils.call_llm import add_llm_arguments, apply_llm_arguments, get_llm_provider, get_llm_model, get_llm_effort
 
 dotenv.load_dotenv()
 
@@ -56,8 +57,10 @@ def main():
     parser.add_argument("--no-cache", action="store_true", help="Disable LLM response caching (default: caching enabled)")
     # Add max_abstraction_num parameter to control the number of abstractions
     parser.add_argument("--max-abstractions", type=int, default=10, help="Maximum number of abstractions to identify (default: 10)")
+    add_llm_arguments(parser)
 
     args = parser.parse_args()
+    apply_llm_arguments(args, parser)
 
     # Get GitHub token from argument or environment variable if using repo
     github_token = None
@@ -100,6 +103,9 @@ def main():
     # Display starting message with repository/directory and language
     print(f"Starting tutorial generation for: {args.repo or args.dir} in {args.language.capitalize()} language")
     print(f"LLM caching: {'Disabled' if args.no_cache else 'Enabled'}")
+    print(f"LLM provider: {get_llm_provider() or '(not configured)'}")
+    print(f"LLM model: {get_llm_model() or '(CLI default)'}")
+    print(f"LLM effort: {get_llm_effort() or '(CLI default)'}")
 
     # Create the flow instance
     tutorial_flow = create_tutorial_flow()

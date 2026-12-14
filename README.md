@@ -89,11 +89,44 @@ This is a tutorial project of [Pocket Flow](https://github.com/The-Pocket/Pocket
    pip install -r requirements.txt
    ```
 
-4. Set up LLM in [`utils/call_llm.py`](./utils/call_llm.py) by providing credentials. To do so, you can put the values in a `.env` file. By default, you can use the AI Studio key with this client for Gemini Pro 2.5 by setting the `GEMINI_API_KEY` environment variable. If you want to use another LLM, you can set the `LLM_PROVIDER` environment variable (e.g. `XAI`), and then set the model, url, and API key (e.g. `XAI_MODEL`, `XAI_URL`,`XAI_API_KEY`). If using Ollama, the url is `http://localhost:11434/` and the API key can be omitted.
-   You can use your own models. We highly recommend the latest models with thinking capabilities (Claude 3.7 with thinking, O1). You can verify that it is correctly set up by running:
+4. Configure the LLM in a `.env` file at the project root. Both `main.py` and `python utils/call_llm.py` load this file automatically; existing shell environment variables take precedence. See [`.env.sample`](./.env.sample) for alternatives.
+
+   **Use your existing Codex login without an API key:** install the official [Codex CLI](https://developers.openai.com/codex/cli), run `codex login` with your ChatGPT/company account, and set:
+   ```dotenv
+   LLM_PROVIDER=CODEX
+   CODEX_TIMEOUT=600
+   CODEX_MODEL=gpt-6.1-sol
+   CODEX_EFFORT=high
+   ```
+   The script first uses `CODEX_CLI` if set, then searches `PATH`, then the bundled CLI in ChatGPT/Codex apps under `/Applications` or `~/Applications` (including one category subfolder). If your terminal reports `codex: command not found`, you can still run this Python script using the bundled CLI. For another installation location, set `CODEX_CLI=/absolute/path/to/codex` in `.env`. To log in manually, run that full executable path followed by `login`.
+
+   This uses official `codex exec`, subject to your workspace permissions and Codex usage limits. It does not turn the login into an OpenAI API key. Use a recent CLI supporting `--ignore-user-config` and `--ephemeral` (tested with `codex-cli 0.174.0-alpha.17`). Each call runs in a temporary directory with a read-only sandbox, disabled shell/apps/hooks/plugins/multi-agent tools, and no user configuration or project MCP servers. The CLI still uses its existing authentication and managed policies. Custom models/providers in your user config are not inherited; set `CODEX_MODEL` if needed. No login tokens are copied into this project.
+
+   **Use your company Claude Code login without an API key:** log in to the official [Claude Code CLI](https://code.claude.com/docs/en/authentication) with your company account. On older versions, start `claude` and use `/login`; newer versions also provide `claude auth login`. Set:
+   ```dotenv
+   LLM_PROVIDER=CLAUDE
+   CLAUDE_MODEL=claude-sonnet-5-5
+   CLAUDE_EFFORT=high
+   CLAUDE_TIMEOUT=600
+   ```
+   This calls `claude --print` using the CLI's existing authentication. For Sonnet 5.5 effort control, use the official Claude Code `2.1.346` (older versions can ignore effort for this model). You can install this pinned version locally with `npm install --prefix .tools/claude-code --save-exact --no-audit --no-fund --registry=https://registry.npmjs.org @anthropic-ai/claude-code@2.1.346`, then set `CLAUDE_CLI` to the absolute path of `.tools/claude-code/node_modules/.bin/claude`. This installation is ignored by Git and uses the existing Claude login. Select a full model ID your workspace supports. The script searches `PATH`, `~/.local/bin`, `/opt/homebrew/bin`, and `/usr/local/bin`; set `CLAUDE_CLI` for another location. Each request runs in a private temporary directory, with built-in tools, MCP integrations, slash commands, Chrome integration and session persistence disabled. User/project settings are excluded to avoid running their hooks; managed policies still apply. The CLI manages credentials, and no login token is copied into this project. Existing API/provider environment variables still follow Claude Code's authentication precedence, so leave them unset when using the company subscription login.
+
+   `CLAUDE_EFFORT` accepts `low`, `medium`, `high`, `xhigh`, or `max` (model availability applies); it is passed through `--effort` and the child process's `CLAUDE_CODE_EFFORT_LEVEL`. `CODEX_EFFORT` is passed as `model_reasoning_effort` and accepts `none`, `minimal`, `low`, `medium`, `high`, or `xhigh`. These settings apply only to the selected provider. Startup output shows the requested model and effort. Managed organization limits can still constrain them.
+
+   **Other providers:** Gemini can use `GEMINI_API_KEY` or Vertex AI credentials with `GEMINI_PROJECT_ID`. An OpenAI-compatible service uses `LLM_PROVIDER=XAI` (or another provider name), `XAI_MODEL`, `XAI_BASE_URL`, and optionally `XAI_API_KEY`. Set the base URL without `/v1/chat/completions`; the code appends that endpoint. For local Ollama, use `LLM_PROVIDER=OLLAMA`, `OLLAMA_BASE_URL=http://localhost:11434`, and `OLLAMA_MODEL` matching an installed model; no API key is required.
+
+   Prompts and responses are not written to the application log. The existing LLM cache still stores source content and generated text locally in `llm_cache.json`; use `--no-cache` when you do not want that local cache. Codex's `--ephemeral` option avoids persistent CLI session files; workspace service retention policies still apply.
+   Verify your selected provider by running:
    ```bash
    python utils/call_llm.py
    ```
+   Both entry points accept `--provider` and `--model`. Priority is command-line arguments, then shell environment variables, then `.env`, then the provider/CLI default. Overrides apply only to the current process; they do not edit `.env`. For CLI providers, omitting a model also skips user configuration, so use an explicit model for repeatable runs:
+   ```bash
+   python utils/call_llm.py --provider CLAUDE --model claude-sonnet-5-5
+   python utils/call_llm.py --provider CODEX --model gpt-6.1-sol
+   python main.py --dir /path/to/codebase --provider CLAUDE --model claude-sonnet-5-5 --language Chinese
+   ```
+   Cache entries are separated by provider, model, effort, and API base URL. Legacy cache keys are not reused. Cache responses can still contain source code and generated content; `--no-cache` disables their persistence.
 
 5. Generate a complete codebase tutorial by running the main script:
     ```bash
@@ -116,6 +149,8 @@ This is a tutorial project of [Pocket Flow](https://github.com/The-Pocket/Pocket
     - `-s, --max-size` - Maximum file size in bytes (default: 100KB)
     - `--language` - Language for the generated tutorial (default: "english")
     - `--max-abstractions` - Maximum number of abstractions to identify (default: 10)
+    - `--provider` - Override the LLM provider for this run (e.g. `CODEX`, `CLAUDE`, `GEMINI`, `OLLAMA`)
+    - `--model` - Override the selected provider's model for this run
     - `--no-cache` - Disable LLM response caching (default: caching enabled)
 
 The application will crawl the repository, analyze the codebase structure, generate tutorial content in the specified language, and save the output in the specified directory (default: ./output).
