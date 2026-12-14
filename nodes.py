@@ -1,9 +1,9 @@
 import os
 import re
-import yaml
 from pocketflow import Node, BatchNode
 from utils.crawl_github_files import crawl_github_files
 from utils.call_llm import call_llm
+from utils.parse_yaml import parse_yaml_response
 from utils.crawl_local_files import crawl_local_files
 
 
@@ -176,8 +176,7 @@ Format the output as a YAML list of dictionaries:
         response = call_llm(prompt, use_cache=(use_cache and self.cur_retry == 0))  # Use cache only if enabled and not retrying
 
         # --- Validation ---
-        yaml_str = response.strip().split("```yaml")[1].split("```")[0].strip()
-        abstractions = yaml.safe_load(yaml_str)
+        abstractions = parse_yaml_response(response)
 
         if not isinstance(abstractions, list):
             raise ValueError("LLM Output is not a list")
@@ -347,8 +346,7 @@ Now, provide the YAML output:
         response = call_llm(prompt, use_cache=(use_cache and self.cur_retry == 0)) # Use cache only if enabled and not retrying
 
         # --- Validation ---
-        yaml_str = response.strip().split("```yaml")[1].split("```")[0].strip()
-        relationships_data = yaml.safe_load(yaml_str)
+        relationships_data = parse_yaml_response(response)
 
         if not isinstance(relationships_data, dict) or not all(
             k in relationships_data for k in ["summary", "relationships"]
@@ -489,8 +487,7 @@ Now, provide the YAML output:
         response = call_llm(prompt, use_cache=(use_cache and self.cur_retry == 0)) # Use cache only if enabled and not retrying
 
         # --- Validation ---
-        yaml_str = response.strip().split("```yaml")[1].split("```")[0].strip()
-        ordered_indices_raw = yaml.safe_load(yaml_str)
+        ordered_indices_raw = parse_yaml_response(response)
 
         if not isinstance(ordered_indices_raw, list):
             raise ValueError("LLM output is not a list")
